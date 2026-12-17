@@ -14,24 +14,15 @@ dependencies = [
     "einops",
     "numpy",
     "colour-science",
-    # Upper bound: transformers 5.15.0 routes config attribute access through the
-    # heterogeneity layer, which raises AmbiguousGlobalPerLayerAttributeError on global
-    # `config.head_dim` -- but its own gemma4_unified model code still reads it that way
-    # (modeling_gemma4_unified.py, compute_default_rope_parameters), so the Gemma 4 text
-    # encoder cannot be built at all. 5.14.1 is the newest release verified working.
-    "transformers>=5.8.0,<5.15",
+    "transformers>=5.8.0,<5.27",
     "safetensors",
     "accelerate",
     "scipy>=1.14",
-    # Apple Silicon only: Apple's fused MPSGraph SDPA, the AUTOMATIC attention
-    # backend on MPS. The marker installs it on Apple Silicon and prunes it
-    # everywhere else (Linux/CUDA), so it is a hard requirement exactly where it
-    # is the only viable attention kernel. Requires torch>=2.11 (within the
-    # torch~=2.7 floor); the resolver forks torch to >=2.11 on macOS.
-    "mps-sdpa>=0.2.0; sys_platform == 'darwin' and platform_machine == 'arm64'",
 ]
 
 [project.optional-dependencies]
+# Apple SDPA needs torch >=2.11. Keep Linux CUDA 12.8 users on torch 2.10.
+metal = ["mps-sdpa>=0.2.0; sys_platform == 'darwin' and platform_machine == 'arm64'"]
 natten = [
     # Pinned wheel + matching torch so DiffVAE does not hit TokPerm IMA on older
     # PyTorch/NVIDIA stacks. Keep in sync with install hints in attention.py /

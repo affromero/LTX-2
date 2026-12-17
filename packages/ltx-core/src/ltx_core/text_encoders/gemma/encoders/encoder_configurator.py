@@ -383,14 +383,18 @@ def _populate_rotary_v5(l_model: torch.nn.Module, config: object) -> None:
         if rope_params is None:
             continue
         rope_type = rope_params["rope_type"]
+        # Transformers resolves Gemma 4 head dimensions by attention type.
+        layer_config = (
+            config.per_layer_config[layer_type] if hasattr(config, "per_layer_config") else config
+        )
         with torch.device("cpu"):
             if rope_type == "default":
-                inv_freq, attn_scaling = rope_emb.compute_default_rope_parameters(config, layer_type=layer_type)
+                inv_freq, attn_scaling = rope_emb.compute_default_rope_parameters(layer_config, layer_type=layer_type)
             else:
                 init_kwargs = {"layer_type": layer_type}
-                if layer_type == "full_attention" and rope_type == "proportional":
+                if layer_config is config and layer_type == "full_attention" and rope_type == "proportional":
                     init_kwargs["head_dim_key"] = "global_head_dim"
-                inv_freq, attn_scaling = ROPE_INIT_FUNCTIONS[rope_type](config, **init_kwargs)
+                inv_freq, attn_scaling = ROPE_INIT_FUNCTIONS[rope_type](layer_config, **init_kwargs)
         rope_emb.register_buffer(f"{layer_type}_inv_freq", inv_freq, persistent=False)
         rope_emb.register_buffer(f"{layer_type}_original_inv_freq", inv_freq.clone(), persistent=False)
         setattr(rope_emb, f"{layer_type}_attention_scaling", attn_scaling)
